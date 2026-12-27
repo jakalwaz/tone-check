@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reel tone check</title>
+<meta name="claude:search" content="A tone of voice checker for talking reels. Drop in a video and it draws the voice's pitch as a line, marks flat stretches, measures pitch movement, volume and pace, lists signs of reading a script, and plays a line back with more movement. Makes a report image for a creator. Pink and cobalt, one wide pitch chart. Also: monotone detector, vocal delivery coach, companion to a reel framing check.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbdcd4,#1d1210);--ink:light-dark(#1b1210,#fbe6e0);--blue:light-dark(#1239c9,#ffb3a0);--on:light-dark(#fff,#1d1210);--line:light-dark(#dfae9f,#573a33);--good:light-dark(#0a6b2c,#6fdc8f);--bad:light-dark(#b01212,#ff8f82);--mid:light-dark(#7a5200,#f2c94c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1000px;margin:auto;padding:24px 16px;display:grid;gap:24px 40px;align-items:start}
+@media(min-width:620px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.top.has{grid-template-columns:minmax(0,1fr) 250px}}
+h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.08;color:var(--blue);margin:0}
+h1{font-size:36px}h2{font-size:30px}h3{font-size:18px;margin:0}
+p{margin:8px 0;max-width:65ch}
+#band{background:#1239c9}#chart{display:block;width:100%;max-width:1200px;height:300px;margin:auto;cursor:pointer}
+video{display:block;width:100%;max-height:420px;border-radius:14px;background:#000}
+.over #band{outline:5px dashed var(--blue);outline-offset:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button,.pick{font:600 16px Inter,system-ui,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:2px solid var(--blue);cursor:pointer;display:inline-flex;align-items:center;background:none;color:var(--blue)}
+.pick,.main{background:var(--blue);color:var(--on)}button:disabled{opacity:.5;cursor:default}
+:focus-visible,.pick:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+dl{margin:12px 0 0;border-top:1px solid var(--line)}
+dl div{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:0 10px}
+dt{font-weight:600}dd{margin:0;grid-column:1/-1}
+b.pass{color:var(--good)}b.close{color:var(--mid)}b.fail{color:var(--bad)}b.none{font-weight:400}
+ol{list-style:none;padding:0;margin:12px 0 0;border-top:1px solid var(--line)}ol li{padding:14px 0;border-bottom:1px solid var(--line)}
+label,legend{font-weight:600}input[type=text],textarea{display:block;width:100%;font:16px/1.5 Inter,system-ui,sans-serif;padding:10px 12px;margin-top:4px;border:2px solid var(--blue);border-radius:10px;background:transparent;color:inherit}
+fieldset{border:0;padding:0;margin:14px 0}fieldset label{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:16px;font-weight:400}fieldset input{width:20px;height:20px;accent-color:var(--blue)}
+#paper{display:block;width:100%;max-width:440px;border-radius:14px}
+table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+small{font-size:14px}a{color:var(--blue)}ul{padding-left:20px;margin:8px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="wrap top" id="top">
+<section>
+<h1>Reel tone check</h1>
+<p>Drop in a video of someone talking. See where the voice goes flat and whether it sounds read.</p>
+<div class="row"><label class="pick">Choose video<input id="file" type="file" accept="video/*,audio/*"></label></div>
+<h2 id="verdict" aria-live="polite" style="margin-top:20px">Flat and lively, side by side</h2>
+<p id="note">The line below is pitch. On the left it barely moves. On the right it does.</p>
+<p><small>The video stays in this browser. Use a take without music under it.</small></p>
+</section>
+<video id="video" playsinline controls hidden></video>
+</div>
+<div id="band"><canvas id="chart" role="img" aria-label="Example pitch lines: a flat one and a lively one"></canvas></div>
+<div class="wrap two">
+<section><h2>Tone</h2><dl id="tone"></dl></section>
+<section><h2 id="readhead">Reading a script?</h2><dl id="signs"></dl><p><small>These are signs, not proof. Your ear makes the call.</small></p></section>
+</div>
+<div id="results" hidden>
+<div class="wrap"><section><h2>Lines to say again</h2><ol id="lines"></ol></section></div>
+<div class="wrap two">
+<section><h2>Report for the creator</h2>
+<p><label>Creator’s name<input type="text" id="name" maxlength="40" autocomplete="off"></label></p>
+<fieldset><legend>What do you hear?</legend><label><input type="radio" name="call" id="call-read" value="read">Reading</label><label><input type="radio" name="call" id="call-talk" value="talk">Talking</label><label><input type="radio" name="call" id="call-skip" value="" checked>Leave it out</label></fieldset>
+<p><label>Your note<textarea id="own" rows="3" maxlength="280"></textarea></label></p>
+<div class="row"><button class="main" id="save" hidden>Save report image</button><button id="copy">Copy as text</button><button id="keep" hidden>Add to history</button></div>
+<p id="said" role="status"></p></section>
+<canvas id="paper" width="1080" height="1500" role="img" aria-label="Preview of the report"></canvas>
+</div>
+<div class="wrap" id="coach" hidden><section><h2>Line by line with the script</h2>
+<p>Paste what they say. Claude matches it to the measurements and marks which words to push. It reads the numbers and your text, it cannot hear the clip. This uses your Claude plan.</p>
+<label>Script<textarea id="script" rows="5" maxlength="6000"></textarea></label>
+<div class="row"><button id="ask">Mark up the script</button></div><p id="asknote" role="status"></p><ol id="marked" hidden></ol></section></div>
+</div>
+<div class="wrap" id="past" hidden><section><h2>History</h2><p><small>Only you can see this.</small></p><table><thead><tr><th>Creator</th><th>Date</th><th>Pitch</th><th>Signs</th><th></th></tr></thead><tbody id="takes"></tbody></table></section></div>
+<div class="wrap"><section><h2>Where the numbers come from</h2>
+<ul>
+<li>Pitch: <a href="https://www.isca-archive.org/interspeech_2005/hincks05_interspeech.pdf">Hincks 2005</a>. Listeners mostly rated speech under about 15% pitch variation as monotone. It was a weaker cue for women’s voices than for men’s.</li>
+<li>Volume and pace: <a href="https://macau.uni-kiel.de/servlets/MCRFileNodeServlet/macau_derivate_00006497/Berger_2024_Dissertation_final.pdf">Berger 2024</a>, on YouTube creators, reviews work linking more variation with more charismatic speech.</li>
+<li>Even pace when reading: <a href="https://kops.uni-konstanz.de/server/api/core/bitstreams/b5fc4dfe-dbfa-4025-ba87-600bdb9e74fa/content">a German study</a> found talking varies more in speed. It also found extra hesitation pauses in talking.</li>
+<li>Pitch sliding down: <a href="https://www.isca-archive.org/icslp_1996/swerts96b_icslp.html">Swerts and others 1996</a> found steeper slides in read speech, from one speaker.</li>
+<li>No sign is enough alone: <a href="https://arxiv.org/html/2412.11896">a 2024 podcast study</a> needed a trained model, and it still made mistakes.</li>
+</ul>
+<p><small>Only the 15% line is a published cut-off. The studies give a direction for the rest, and the cut-offs here are starting points.</small></p></section></div>
+</main>
+<script type="module" src="page.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
